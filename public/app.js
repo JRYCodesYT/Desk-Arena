@@ -281,7 +281,7 @@ document.querySelector("#compare-form").addEventListener("submit", async (event)
     saveRuns();
     renderResults();
     status.textContent = result.recommendation
-      ? `Best: ${result.recommendation.name}. ${result.recommendation.reason} ${result.stoppedReason}`
+      ? `Best: ${result.recommendation.name}. ${result.recommendation.reason} ${result.stoppedReason} Proof: ${result.proofReceipt}`
       : "Comparison completed.";
   } catch (error) {
     status.textContent = `Comparison blocked: ${error.message}`;

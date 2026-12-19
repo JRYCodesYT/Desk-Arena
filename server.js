@@ -508,6 +508,20 @@ app.post("/api/compare", async (req, res) => {
     runs: runsForResponse,
     stoppedReason,
     estimatedSpentUsd: Number(spent.toFixed(3)),
+    proofReceipt: crypto.createHash("sha256").update(JSON.stringify({
+      task,
+      routeHost,
+      mode,
+      budgetUsd,
+      memory,
+      runs: runsForResponse.map(run => ({
+        provider: run.provider,
+        outcome: run.outcome,
+        verdict: run.verdict,
+        seconds: run.seconds,
+        cost: run.cost
+      }))
+    })).digest("hex").slice(0, 16),
     recommendation: recommendation ? { name: recommendation.agent, reason } : null
   });
 });

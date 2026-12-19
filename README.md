@@ -4,6 +4,16 @@
 
 DeskArena now includes reproducible browser fixtures, automated provider adapters, and server-side result verification.
 
+## Unique mode: prove the cheapest route
+
+DeskArena treats a task as a routing problem, not a vanity benchmark:
+
+- Try the lowest-cost eligible provider first.
+- Stop at the first verified pass unless thorough mode is selected.
+- Reorder providers using success history from the same app host and task.
+- Never claim an outcome without a pass/fail verdict and a proof receipt.
+- Keep task/provider evidence available in the local run ledger.
+
 ## Run locally
 
 ```sh
