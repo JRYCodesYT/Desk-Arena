@@ -2,23 +2,55 @@
 
 **Can your agent use a desktop?** DeskArena is a local-first scorecard for comparing computer-use agents on the same real-world tasks.
 
-This starter release gives you three standardized challenge prompts. Try the same prompt with different agents, record pass/fail, time, and cost, then share a link containing just that run. Results are stored in your browser and can be exported as JSON.
-
-> **Honest-results note:** this version records self-reported outcomes. It does not control agents, capture screens, or automatically verify task completion. Use the same application state and setup for every run.
+DeskArena now includes reproducible browser fixtures, automated provider adapters, and server-side result verification.
 
 ## Run locally
 
-No dependencies or build step:
-
 ```sh
-python3 -m http.server 8000
+npm install
+npx playwright install chromium
+npm start
 ```
 
-Open [http://localhost:8000](http://localhost:8000).
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+## Automated agents
+
+### Claude computer use
+
+Set `ANTHROPIC_API_KEY`. Optionally set `ANTHROPIC_MODEL`.
+
+```sh
+ANTHROPIC_API_KEY=... npm start
+```
+
+### OpenAI computer use
+
+Set `OPENAI_API_KEY`. Optionally set `OPENAI_MODEL`.
+
+```sh
+OPENAI_API_KEY=... npm start
+```
+
+### Browser-agent executable
+
+Set `BROWSER_AGENT_COMMAND` to a command that controls a browser. DeskArena provides:
+
+- `DESKARENA_URL`
+- `DESKARENA_PROMPT`
+- `DESKARENA_ANSWER_FILE`
+
+The command must write its final answer to `DESKARENA_ANSWER_FILE`.
+
+```sh
+BROWSER_AGENT_COMMAND="node /path/to/my-agent.js" npm start
+```
 
 ## What works
 
-- Three repeatable challenge prompts with copy-to-clipboard.
+- Three repeatable browser challenge fixtures.
+- Automated Claude, OpenAI, and external browser-agent adapters.
+- Server-side fixture verification for pass/fail results.
 - Local run history and pass-rate / agent counts.
 - Per-run share links. A link contains only the selected run; it does not expose your local history or notes.
 - JSON export of all locally stored runs.
@@ -26,15 +58,16 @@ Open [http://localhost:8000](http://localhost:8000).
 
 ## Next up
 
-- Automatic task verification and reproducible app fixtures.
-- Agent adapters and one-command benchmark runs.
+- Cost reporting and usage accounting.
+- Screenshot and action trace storage.
+- Persistent database and optional public leaderboard.
 - Optional public, opt-in leaderboard with benchmark versioning.
 
 ## Project files
 
-- `index.html` — app structure and starter challenge UI
-- `styles.css` — responsive visual design
-- `app.js` — challenge catalog, local results, sharing, and export
+- `server.js` — benchmark API and agent runners
+- `public/` — benchmark interface
+- `fixtures/` — reproducible desktop task pages
 
 ## License
 

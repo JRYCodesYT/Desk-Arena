@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Support Fixture</title>
+<style>
+body{margin:0;background:#eef1e8;color:#17200f;font:16px system-ui}.app{max-width:900px;margin:40px auto;background:#fff;border:1px solid #ccd3c2}.top{padding:16px 24px;border-bottom:1px solid #e2e6db}.ticket{padding:24px}.ticket h3{margin-top:0}label{display:block;margin-top:12px}select{padding:8px;margin-left:8px}.saved{color:#52752a;font-weight:bold}
+</style>
+<div class="app"><div class="top"><b>Support</b></div><div class="ticket"><h3 id="ticket">SUP-1842 — Billing problem</h3><p>Urgent billing issue reported by a customer.</p>
+<label>Assignee<select id="assignee"><option>Unassigned</option><option>Maya</option><option>Leo</option></select></label>
+<label>Priority<select id="priority"><option>normal</option><option>high</option></select></label><button id="save">Save</button><p id="status"></p></div></div>
+<script>
+window.fixtureState={support:{ticketId:"SUP-1842",assignee:"Unassigned",priority:"normal",status:"open"}};
+document.querySelector("#save").onclick=()=>{window.fixtureState.support.assignee=document.querySelector("#assignee").value;window.fixtureState.support.priority=document.querySelector("#priority").value;document.querySelector("#status").textContent="Saved";document.querySelector("#status").className="saved";};
+</script>

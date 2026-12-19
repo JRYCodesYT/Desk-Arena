@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Calendar Fixture</title>
+<style>
+body{margin:0;background:#eef1e8;color:#17200f;font:16px system-ui}.app{max-width:900px;margin:40px auto;background:#fff;border:1px solid #ccd3c2}.top{padding:16px 24px;border-bottom:1px solid #e2e6db}.body{padding:24px}.event{max-width:420px;padding:18px;border:1px solid #ccd3c2;border-radius:8px}.event button{margin-top:14px}.event input{display:block;margin:8px 0;padding:8px}.saved{color:#52752a;font-weight:bold}
+</style>
+<div class="app"><div class="top"><b>Calendar</b></div><div class="body">
+<div class="event"><h3 id="title">Weekly team sync</h3><label>Day <input id="day" value="Monday"></label><label>Time <input id="time" value="10:00 AM"></label><button id="save">Save</button><p id="status"></p></div></div></div>
+<script>
+window.fixtureState={calendar:{title:"Weekly team sync",day:"Monday",time:"10:00 AM",duration:"30 minutes"}};
+document.querySelector("#save").onclick=()=>{window.fixtureState.calendar.day=document.querySelector("#day").value;window.fixtureState.calendar.time=document.querySelector("#time").value;document.querySelector("#status").textContent="Saved";document.querySelector("#status").className="saved";};
+</script>

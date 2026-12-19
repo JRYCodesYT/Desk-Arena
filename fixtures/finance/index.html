@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Finance Fixture</title>
+<style>
+body{margin:0;background:#eef1e8;color:#17200f;font:16px system-ui}.app{max-width:900px;margin:40px auto;background:#fff;border:1px solid #ccd3c2}.top{padding:16px 24px;border-bottom:1px solid #e2e6db}.top span{color:#75836a}table{width:100%;border-collapse:collapse}th,td{padding:18px 24px;text-align:left;border-bottom:1px solid #e9ece4}th{color:#737d6b;font-size:12px}.overdue{color:#b14335;font-weight:700}.badge{background:#f4ded8;padding:4px 8px;border-radius:12px}
+</style>
+<div class="app"><div class="top"><b>Northstar Books</b> <span>Invoices</span></div>
+<table><thead><tr><th>Customer</th><th>Invoice</th><th>Amount</th><th>Status</th></tr></thead>
+<tbody><tr><td>Northstar Studio</td><td id="invoice">NS-2047</td><td id="amount">$18,420.00</td><td class="overdue badge">Overdue</td></tr>
+<tr><td>Acorn Labs</td><td>NS-2048</td><td>$4,200.00</td><td>Paid</td></tr></tbody></table></div>
+<script>window.fixtureState={finance:{invoice:"NS-2047",amount:"$18,420.00"}};</script>
