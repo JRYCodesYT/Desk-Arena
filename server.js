@@ -414,6 +414,8 @@ app.post("/api/compare", async (req, res) => {
   const task = String(req.body.task || "").trim();
   const startUrl = String(req.body.startUrl || "").trim();
   const mode = String(req.body.mode || "balanced");
+  const budgetUsd = Math.max(0.001, Number(req.body.budgetUsd || 0.03));
+  const memory = req.body.memory === "blind" ? "blind" : "adaptive";
   const providers = Array.isArray(req.body.providers) ? req.body.providers : [];
   if (!task) return res.status(400).json({ error: "Type a task first." });
   if (!providers.length) return res.status(400).json({ error: "Enable at least one agent." });
@@ -423,11 +425,31 @@ app.post("/api/compare", async (req, res) => {
 
   const maxSteps = mode === "strict" ? 6 : mode === "thorough" ? 16 : 10;
   const url = startUrl || `http://127.0.0.1:${PORT}/fixtures/finance/index.html`;
+  let routeHost = "fixture";
+  try { routeHost = startUrl ? new URL(startUrl).host : "fixture"; } catch {}
+  const providerCost = provider => provider.id === "grok" ? 0.002 : provider.id === "claude" ? 0.003 : 0.005;
+
+  const priorKey = `${routeHost}|${task.toLowerCase().trim()}`;
+  const learned = [...runs.values()].filter(run =>
+    run.provider && run.challengeId === "custom-task" &&
+    run.routeKey === priorKey
+  );
+  const providerScore = provider => {
+    if (memory === "blind") return providerCost(provider);
+    const history = learned.filter(run => run.provider === provider.id);
+    if (!history.length) return providerCost(provider);
+    const passRate = history.filter(run => run.outcome === "pass").length / history.length;
+    return providerCost(provider) - passRate * 0.004;
+  };
+  const ordered = [...providers].sort((a, b) => providerScore(a) - providerScore(b));
+
   let browser;
   const runsForResponse = [];
+  let spent = 0;
   try {
     browser = await chromium.launch({ headless: true });
-    const executions = providers.map(async (provider) => {
+    for (const provider of ordered) {
+      if (spent + providerCost(provider) > budgetUsd) break;
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
       const challenge = { prompt: task };
@@ -444,12 +466,14 @@ app.post("/api/compare", async (req, res) => {
       const seconds = Number(((Date.now() - startedAt) / 1000).toFixed(1));
       const verdict = await judgeTask(page, task, answer, providers);
       const outcome = verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : "fail";
-      const estimatedCost = provider.id === "grok" ? 0.002 : provider.id === "claude" ? 0.003 : 0.005;
+      const estimatedCost = providerCost(provider);
+      spent += estimatedCost;
       const run = {
         id: crypto.randomUUID(),
         agent: provider.name,
         provider: provider.id,
         challengeId: "custom-task",
+        routeKey: priorKey,
         outcome,
         seconds,
         cost: estimatedCost,
@@ -461,9 +485,10 @@ app.post("/api/compare", async (req, res) => {
       };
       runs.set(run.id, run);
       await page.close();
-      return run;
-    });
-    runsForResponse.push(...await Promise.all(executions));
+      runsForResponse.push(run);
+
+      if (outcome === "pass" && mode !== "thorough") break;
+    }
   } catch (error) {
     return res.status(422).json({ error: error.message });
   } finally {
@@ -474,10 +499,15 @@ app.post("/api/compare", async (req, res) => {
   const candidates = passed.length ? passed : runsForResponse;
   const recommendation = candidates.sort((a, b) => a.cost - b.cost || a.seconds - b.seconds)[0];
   const reason = recommendation?.outcome === "pass"
-    ? "passed and had the lowest estimated cost"
+    ? "passed first under the budget and is the lowest-cost verified route"
     : "did not pass, so no reliable winner was found";
+  const stoppedReason = passed.length && mode !== "thorough"
+    ? `Stopped after the first verified pass; estimated spend $${spent.toFixed(3)}.`
+    : `Spent at most $${spent.toFixed(3)} across ${runsForResponse.length} agent run${runsForResponse.length === 1 ? "" : "s"}.`;
   res.json({
     runs: runsForResponse,
+    stoppedReason,
+    estimatedSpentUsd: Number(spent.toFixed(3)),
     recommendation: recommendation ? { name: recommendation.agent, reason } : null
   });
 });

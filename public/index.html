@@ -65,11 +65,26 @@
               <label>Start URL <span class="optional">(optional)</span>
                 <input id="start-url" type="url" placeholder="https://app.example.com">
               </label>
-              <label>Token-saving mode
+              <label>Spending strategy
                 <select id="token-mode">
-                  <option value="strict">Strict — smallest/fastest models</option>
-                  <option value="balanced" selected>Balanced — limit to 10 steps</option>
-                  <option value="thorough">Thorough — up to 16 steps</option>
+                  <option value="strict">Proof first — cheapest then stop</option>
+                  <option value="balanced" selected>Balanced — local learning + stop</option>
+                  <option value="thorough">Proof more — try 2–3 agents</option>
+                </select>
+              </label>
+            </div>
+            <div class="compare-grid">
+              <label>Maximum spend
+                <select id="budget-usd">
+                  <option value="0.01">$0.01 — one cheap attempt</option>
+                  <option value="0.03" selected>$0.03 — safe default</option>
+                  <option value="0.10">$0.10 — thorough comparison</option>
+                </select>
+              </label>
+              <label>Device memory
+                <select id="memory-mode">
+                  <option value="adaptive" selected>Adaptive — learn this task and app</option>
+                  <option value="blind">Blind — ignore previous runs</option>
                 </select>
               </label>
             </div>

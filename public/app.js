@@ -268,6 +268,8 @@ document.querySelector("#compare-form").addEventListener("submit", async (event)
         task: document.querySelector("#task-input").value.trim(),
         startUrl: document.querySelector("#start-url").value.trim(),
         mode: document.querySelector("#token-mode").value,
+        budgetUsd: Number(document.querySelector("#budget-usd").value),
+        memory: document.querySelector("#memory-mode").value,
         providers
       })
     });
@@ -279,7 +281,7 @@ document.querySelector("#compare-form").addEventListener("submit", async (event)
     saveRuns();
     renderResults();
     status.textContent = result.recommendation
-      ? `Best for this task: ${result.recommendation.name} — ${result.recommendation.reason}`
+      ? `Best: ${result.recommendation.name}. ${result.recommendation.reason} ${result.stoppedReason}`
       : "Comparison completed.";
   } catch (error) {
     status.textContent = `Comparison blocked: ${error.message}`;
