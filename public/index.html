@@ -21,37 +21,6 @@
       </header>
 
       <main>
-        <section class="hero">
-          <div class="hero-copy">
-            <p class="eyebrow"><span class="eyebrow-line"></span> THE COMPUTER-USE AGENT SCORECARD</p>
-            <h1>Can your agent<br>use a <span>desktop?</span></h1>
-            <p class="hero-description">Give every agent the same real-world task. Track what worked, how long it took, and what it cost.</p>
-            <a class="button button-primary" href="#challenges">Pick a challenge <span aria-hidden="true">↓</span></a>
-          </div>
-          <div class="hero-art" aria-hidden="true">
-            <div class="orbit orbit-one"></div>
-            <div class="orbit orbit-two"></div>
-            <div class="screen-card">
-              <div class="screen-top"><span></span><span></span><span></span><b>AGENT RUN / 004</b></div>
-              <div class="screen-body">
-                <div class="screen-sidebar"><i></i><i></i><i></i><i></i></div>
-                <div class="screen-content">
-                  <div class="screen-line short"></div>
-                  <div class="screen-line"></div>
-                  <div class="screen-line medium"></div>
-                  <div class="screen-row"><span></span><span></span><span></span></div>
-                  <div class="screen-row"><span></span><span></span><span></span></div>
-                  <div class="screen-row selected"><span></span><span></span><span></span></div>
-                  <div class="cursor"><span></span></div>
-                </div>
-              </div>
-              <div class="screen-caption"><span class="pulse-dot"></span> TASK COMPLETE <b>00:18.4</b></div>
-            </div>
-            <div class="hero-sticker"><span>PASS</span><strong>01</strong><small>RUN IT<br>YOURSELF</small></div>
-            <div class="hero-footnote">SAME TASK. DIFFERENT AGENTS.<br>LET THE RESULTS SPEAK.</div>
-          </div>
-        </section>
-
         <section class="runner-section" id="runner">
           <div>
             <p class="eyebrow"><span class="eyebrow-line"></span> TASK ARENA</p>
@@ -117,7 +86,7 @@
           <p id="compare-status" class="execute-status" role="status"></p>
         </section>
 
-        <section class="stats" aria-label="Your benchmark summary">
+        <section class="stats" aria-label="Run summary">
           <div class="stat"><span class="stat-label">RECORDED RUNS</span><strong id="run-count">0</strong><span class="stat-note">on this device</span></div>
           <div class="stat"><span class="stat-label">TASKS PASSED</span><strong id="pass-rate">—</strong><span class="stat-note">across all agents</span></div>
           <div class="stat"><span class="stat-label">AGENTS TESTED</span><strong id="agent-count">0</strong><span class="stat-note">in your scorecard</span></div>
@@ -128,7 +97,7 @@
           <div class="section-heading">
             <div>
               <p class="eyebrow"><span class="eyebrow-line"></span> CHALLENGE PACK 01</p>
-              <h2>Pick a task. Run the same prompt.</h2>
+              <h2>Recent tasks</h2>
             </div>
             <span class="count-label">3 STARTER TASKS</span>
           </div>
@@ -139,7 +108,7 @@
           <div class="section-heading">
             <div>
               <p class="eyebrow"><span class="eyebrow-line"></span> YOUR LOCAL RESULTS</p>
-              <h2>Scorecard</h2>
+              <h2>Run results</h2>
             </div>
             <button class="button button-quiet" id="export-button" type="button">Export JSON <span aria-hidden="true">↗</span></button>
           </div>
@@ -157,7 +126,7 @@
               <span>Choose a challenge above, try it with an agent, then log the result here.</span>
             </div>
           </div>
-          <p class="disclaimer">Starter version: results are self-reported, not automatically verified. Run each challenge on the same desktop setup for a fair comparison.</p>
+          <p class="disclaimer">Automated runs are verified against the active task state. Custom app verification depends on the page's visible result.</p>
         </section>
 
         <section class="run-panel" id="run-panel" aria-labelledby="run-title" hidden>
