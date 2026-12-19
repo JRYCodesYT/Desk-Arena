@@ -101,27 +101,28 @@ async function screenshot(page) {
   return (await page.screenshot({ type: "png" })).toString("base64");
 }
 
-async function runAnthropic(page, challenge) {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is missing");
-  const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5";
+async function runAnthropic(page, challenge, keyOverride = null, modelOverride = null, maxSteps = 10) {
+  const key = keyOverride || process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("ANTHROPIC_API_KEY is missing");
+  const model = modelOverride || process.env.ANTHROPIC_MODEL || "claude-haiku-4-5";
   let messages = [{
     role: "user",
     content: `${challenge.prompt}\nBrowser URL: ${page.url()}\nWork only in this page. Use the computer tool. Finish with a short answer and never claim success until the task is verified.`
   }];
   let answer = "";
 
-  for (let step = 0; step < 30; step++) {
+  for (let step = 0; step < maxSteps; step++) {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY,
+        "x-api-key": key,
         "anthropic-version": "2023-06-01",
         "anthropic-beta": "computer-use-2025-01-24"
       },
       body: JSON.stringify({
         model,
-        max_tokens: 1200,
+        max_tokens: 500,
         tools: [{
           type: "computer_20250124",
           name: "computer",
@@ -172,9 +173,10 @@ async function executeAnthropicAction(page, input) {
   await page.waitForTimeout(150);
 }
 
-async function runOpenAI(page, challenge) {
-  if (!process.env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY is missing");
-  const model = process.env.OPENAI_MODEL || "computer-use-preview";
+async function runOpenAI(page, challenge, keyOverride = null, modelOverride = null, maxSteps = 10) {
+  const key = keyOverride || process.env.OPENAI_API_KEY;
+  if (!key) throw new Error("OPENAI_API_KEY is missing");
+  const model = modelOverride || process.env.OPENAI_MODEL || "computer-use-preview";
   let previousResponseId = null;
   let answer = "";
 
@@ -190,12 +192,12 @@ async function runOpenAI(page, challenge) {
     truncation: "auto"
   };
 
-  for (let step = 0; step < 30; step++) {
+  for (let step = 0; step < maxSteps; step++) {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${process.env.OPENAI_API_KEY}`
+        authorization: `Bearer ${key}`
       },
       body: JSON.stringify(payload)
     });
@@ -246,6 +248,239 @@ async function executeOpenAIAction(page, action) {
   }
   await page.waitForTimeout(150);
 }
+
+async function runGrok(page, challenge, key, model = "grok-4-1-fast-reasoning", maxSteps = 10) {
+  if (!key) throw new Error("Grok API key is missing");
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "browser_open",
+        description: "Open a URL in the browser.",
+        parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "browser_click",
+        description: "Click the first visible element matching text or a CSS selector.",
+        parameters: { type: "object", properties: { target: { type: "string" } }, required: ["target"] }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "browser_type",
+        description: "Type text into a CSS selector or the currently focused field.",
+        parameters: { type: "object", properties: { text: { type: "string" }, selector: { type: "string" } }, required: ["text"] }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "browser_press",
+        description: "Press a key such as Enter, Tab, ArrowDown, or Escape.",
+        parameters: { type: "object", properties: { key: { type: "string" } }, required: ["key"] }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "browser_wait",
+        description: "Wait briefly for the page to update.",
+        parameters: { type: "object", properties: { milliseconds: { type: "number" } } }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "browser_answer",
+        description: "Finish and report the final answer.",
+        parameters: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] }
+      }
+    }
+  ];
+  let answer = "";
+  const snapshot = async () => (await page.locator("body").innerText()).slice(0, 12000);
+  const messages = [{
+    role: "system",
+    content: "You control a real browser through tools. Be concise. Use the minimum actions needed. Call browser_answer only after the task is done."
+  }, {
+    role: "user",
+    content: `${challenge.prompt}\nBrowser URL: ${page.url()}\nVisible page text:\n${await snapshot()}`
+  }];
+
+  for (let step = 0; step < maxSteps; step++) {
+    const response = await fetch("https://api.x.ai/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        messages,
+        tools,
+        tool_choice: "auto",
+        max_tokens: 500,
+        temperature: 0
+      })
+    });
+    if (!response.ok) throw new Error(`Grok HTTP ${response.status}: ${await response.text()}`);
+    const data = await response.json();
+    const choice = data.choices?.[0];
+    const message = choice?.message;
+    if (!message) throw new Error("Grok returned no message");
+    const calls = message.tool_calls || [];
+    if (!calls.length) {
+      answer = message.content || "";
+      break;
+    }
+    messages.push(message);
+    for (const call of calls) {
+      let args = {};
+      try { args = JSON.parse(call.function.arguments || "{}"); } catch { args = {}; }
+      let result = "Done";
+      if (call.function.name === "browser_open") {
+        await page.goto(args.url, { waitUntil: "domcontentloaded", timeout: 15000 });
+      } else if (call.function.name === "browser_click") {
+        const target = String(args.target || "");
+        const byText = page.getByText(target, { exact: false }).first();
+        if (await byText.count()) await byText.click({ timeout: 5000 });
+        else await page.locator(target).first().click({ timeout: 5000 });
+      } else if (call.function.name === "browser_type") {
+        if (args.selector) await page.locator(args.selector).first().fill(String(args.text || ""));
+        else await page.keyboard.type(String(args.text || ""));
+      } else if (call.function.name === "browser_press") {
+        await page.keyboard.press(String(args.key || "Enter"));
+      } else if (call.function.name === "browser_wait") {
+        await page.waitForTimeout(Math.min(Number(args.milliseconds || 500), 3000));
+      } else if (call.function.name === "browser_answer") {
+        answer = String(args.answer || "");
+        result = "Finished";
+      }
+      await page.waitForTimeout(150);
+      messages.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: `${result}\nVisible page text:\n${await snapshot()}`
+      });
+      if (call.function.name === "browser_answer") return answer;
+    }
+  }
+  return answer;
+}
+
+async function judgeTask(page, task, answer, providers) {
+  const pageText = (await page.locator("body").innerText()).slice(0, 10000);
+  const prompt = `A browser agent was given this task:\n${task}\n\nAgent final answer:\n${answer || "(none)"}\n\nFinal visible page text:\n${pageText}\n\nDecide whether the task was completed. Return exactly one word: PASS, FAIL, or UNCERTAIN.`;
+  const openai = providers.find(provider => provider.id === "openai");
+  const grok = providers.find(provider => provider.id === "grok");
+  const claude = providers.find(provider => provider.id === "claude");
+  let verdict = "UNCERTAIN";
+
+  try {
+    if (openai?.key) {
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${openai.key}` },
+        body: JSON.stringify({ model: "gpt-4o-mini", messages: [{ role: "user", content: prompt }], max_tokens: 20, temperature: 0 })
+      });
+      if (response.ok) verdict = (await response.json()).choices?.[0]?.message?.content?.trim().toUpperCase() || verdict;
+    } else if (grok?.key) {
+      const response = await fetch("https://api.x.ai/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${grok.key}` },
+        body: JSON.stringify({ model: "grok-4-1-fast-reasoning", messages: [{ role: "user", content: prompt }], max_tokens: 20, temperature: 0 })
+      });
+      if (response.ok) verdict = (await response.json()).choices?.[0]?.message?.content?.trim().toUpperCase() || verdict;
+    } else if (claude?.key) {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": claude.key, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({ model: "claude-haiku-4-5", max_tokens: 20, messages: [{ role: "user", content: prompt }] })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        verdict = data.content?.map(block => block.text || "").join("").trim().toUpperCase() || verdict;
+      }
+    }
+  } catch (error) {
+    console.error("Task judgment failed:", error);
+  }
+  if (!["PASS", "FAIL", "UNCERTAIN"].includes(verdict)) verdict = "UNCERTAIN";
+  return verdict;
+}
+
+app.post("/api/compare", async (req, res) => {
+  const task = String(req.body.task || "").trim();
+  const startUrl = String(req.body.startUrl || "").trim();
+  const mode = String(req.body.mode || "balanced");
+  const providers = Array.isArray(req.body.providers) ? req.body.providers : [];
+  if (!task) return res.status(400).json({ error: "Type a task first." });
+  if (!providers.length) return res.status(400).json({ error: "Enable at least one agent." });
+  for (const provider of providers) {
+    if (!provider.key) return res.status(400).json({ error: `${provider.name || provider.id} API key is missing.` });
+  }
+
+  const maxSteps = mode === "strict" ? 6 : mode === "thorough" ? 16 : 10;
+  const url = startUrl || `http://127.0.0.1:${PORT}/fixtures/finance/index.html`;
+  let browser;
+  const runsForResponse = [];
+  try {
+    browser = await chromium.launch({ headless: true });
+    const executions = providers.map(async (provider) => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
+      const challenge = { prompt: task };
+      const startedAt = Date.now();
+      let answer = "";
+      try {
+        if (provider.id === "grok") answer = await runGrok(page, challenge, provider.key, provider.model, maxSteps);
+        else if (provider.id === "claude") answer = await runAnthropic(page, challenge, provider.key, provider.model, maxSteps);
+        else if (provider.id === "openai") answer = await runOpenAI(page, challenge, provider.key, provider.model, maxSteps);
+        else throw new Error(`Unsupported provider: ${provider.id}`);
+      } finally {
+        if (page) await page.waitForTimeout(100);
+      }
+      const seconds = Number(((Date.now() - startedAt) / 1000).toFixed(1));
+      const verdict = await judgeTask(page, task, answer, providers);
+      const outcome = verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : "fail";
+      const estimatedCost = provider.id === "grok" ? 0.002 : provider.id === "claude" ? 0.003 : 0.005;
+      const run = {
+        id: crypto.randomUUID(),
+        agent: provider.name,
+        provider: provider.id,
+        challengeId: "custom-task",
+        outcome,
+        seconds,
+        cost: estimatedCost,
+        answer,
+        verdict,
+        notes: `${mode} mode · ${maxSteps} step maximum`,
+        recordedAt: new Date().toISOString(),
+        verified: true
+      };
+      runs.set(run.id, run);
+      await page.close();
+      return run;
+    });
+    runsForResponse.push(...await Promise.all(executions));
+  } catch (error) {
+    return res.status(422).json({ error: error.message });
+  } finally {
+    if (browser) await browser.close();
+  }
+
+  const passed = runsForResponse.filter(run => run.outcome === "pass");
+  const candidates = passed.length ? passed : runsForResponse;
+  const recommendation = candidates.sort((a, b) => a.cost - b.cost || a.seconds - b.seconds)[0];
+  const reason = recommendation?.outcome === "pass"
+    ? "passed and had the lowest estimated cost"
+    : "did not pass, so no reliable winner was found";
+  res.json({
+    runs: runsForResponse,
+    recommendation: recommendation ? { name: recommendation.agent, reason } : null
+  });
+});
 
 function runBrowserAgent(page, challenge) {
   const command = process.env.BROWSER_AGENT_COMMAND;

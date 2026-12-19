@@ -14,6 +14,22 @@ npm start
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
+## Windows desktop app
+
+```powershell
+npm install
+npx playwright install chromium
+npm run desktop
+```
+
+To build an installer:
+
+```powershell
+npm run package:win
+```
+
+The installer is written to `dist/DeskArena-Setup-*.exe`. On Windows, API keys are entered in the app and remain in memory for the current session; they are not written to project files or Git.
+
 ## Automated agents
 
 ### Claude computer use

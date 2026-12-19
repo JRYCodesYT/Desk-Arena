@@ -6,10 +6,36 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "desktop": "electron .",
+    "package:win": "electron-builder --win nsis --x64"
   },
+  "main": "main.js",
   "dependencies": {
     "express": "^5.1.0",
     "playwright": "^1.55.0"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.deskarena.app",
+    "productName": "DeskArena",
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!node_modules/.cache/**"
+    ],
+    "win": {
+      "target": ["nsis"],
+      "artifactName": "DeskArena-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

@@ -54,23 +54,52 @@
 
         <section class="runner-section" id="runner">
           <div>
-            <p class="eyebrow"><span class="eyebrow-line"></span> AUTOMATED RUN</p>
-            <h2>Run an agent now</h2>
+            <p class="eyebrow"><span class="eyebrow-line"></span> TASK ARENA</p>
+            <h2>Compare agents on one task</h2>
           </div>
-          <form id="execute-form" class="runner-form">
-            <label>Agent
-              <select id="execute-agent" required>
-                <option value="claude">Claude computer use</option>
-                <option value="openai">OpenAI computer use</option>
-                <option value="browser-agent">Browser agent command</option>
-              </select>
+          <form id="compare-form" class="compare-form">
+            <label class="task-field">What should the agents do?
+              <textarea id="task-input" rows="3" placeholder="Example: Open my expense report, find the largest charge, and summarize why it was flagged." required></textarea>
             </label>
-            <label>Challenge
-              <select id="execute-challenge" required></select>
-            </label>
-            <button class="button button-primary" type="submit">Execute & verify <span aria-hidden="true">↗</span></button>
+            <div class="compare-grid">
+              <label>Start URL <span class="optional">(optional)</span>
+                <input id="start-url" type="url" placeholder="https://app.example.com">
+              </label>
+              <label>Token-saving mode
+                <select id="token-mode">
+                  <option value="strict">Strict — smallest/fastest models</option>
+                  <option value="balanced" selected>Balanced — limit to 10 steps</option>
+                  <option value="thorough">Thorough — up to 16 steps</option>
+                </select>
+              </label>
+            </div>
+            <div class="provider-heading">
+              <span>AGENTS WITH KEYS</span>
+              <button id="key-help" class="text-button" type="button">How do I get a key? ↗</button>
+            </div>
+            <div class="provider-grid">
+              <div class="provider-card">
+                <label class="provider-name"><input type="checkbox" id="enable-grok" checked><input id="grok-name" value="Grok" maxlength="40" aria-label="Grok display name"></label>
+                <input id="grok-key" type="password" autocomplete="off" placeholder="Grok API key">
+                <input id="grok-model" value="grok-4-1-fast-reasoning" placeholder="Model" aria-label="Grok model">
+              </div>
+              <div class="provider-card">
+                <label class="provider-name"><input type="checkbox" id="enable-claude" checked><input id="claude-name" value="Claude" maxlength="40" aria-label="Claude display name"></label>
+                <input id="claude-key" type="password" autocomplete="off" placeholder="Claude API key">
+                <input id="claude-model" value="claude-haiku-4-5" placeholder="Model" aria-label="Claude model">
+              </div>
+              <div class="provider-card">
+                <label class="provider-name"><input type="checkbox" id="enable-openai" checked><input id="openai-name" value="OpenAI" maxlength="40" aria-label="OpenAI display name"></label>
+                <input id="openai-key" type="password" autocomplete="off" placeholder="OpenAI API key">
+                <input id="openai-model" value="computer-use-preview" placeholder="Model" aria-label="OpenAI model">
+              </div>
+            </div>
+            <div class="run-actions">
+              <span id="key-status">Keys stay in this app session.</span>
+              <button class="button button-primary" type="submit">Compare agents <span aria-hidden="true">↗</span></button>
+            </div>
           </form>
-          <p id="execute-status" class="execute-status" role="status"></p>
+          <p id="compare-status" class="execute-status" role="status"></p>
         </section>
 
         <section class="stats" aria-label="Your benchmark summary">

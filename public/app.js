@@ -228,31 +228,73 @@ async function loadChallengeOptions() {
   }
 }
 
-document.querySelector("#execute-form").addEventListener("submit", async (event) => {
+document.querySelector("#compare-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const status = document.querySelector("#execute-status");
+  const status = document.querySelector("#compare-status");
   const button = event.currentTarget.querySelector("button");
-  const agent = document.querySelector("#execute-agent").value;
-  const challengeId = document.querySelector("#execute-challenge").value;
+  const providers = [];
+  const grokKey = document.querySelector("#grok-key").value.trim();
+  const claudeKey = document.querySelector("#claude-key").value.trim();
+  const openaiKey = document.querySelector("#openai-key").value.trim();
+  if (document.querySelector("#enable-grok").checked) providers.push({
+    id: "grok", name: document.querySelector("#grok-name").value.trim() || "Grok",
+    key: grokKey, model: document.querySelector("#grok-model").value.trim()
+  });
+  if (document.querySelector("#enable-claude").checked) providers.push({
+    id: "claude", name: document.querySelector("#claude-name").value.trim() || "Claude",
+    key: claudeKey, model: document.querySelector("#claude-model").value.trim()
+  });
+  if (document.querySelector("#enable-openai").checked) providers.push({
+    id: "openai", name: document.querySelector("#openai-name").value.trim() || "OpenAI",
+    key: openaiKey, model: document.querySelector("#openai-model").value.trim()
+  });
+  if (!providers.length) {
+    status.textContent = "Enable at least one agent.";
+    return;
+  }
+  const missing = providers.filter(provider => !provider.key);
+  if (missing.length) {
+    status.textContent = `Missing keys: ${missing.map(provider => provider.name).join(", ")}.`;
+    return;
+  }
+
   button.disabled = true;
-  status.textContent = `Executing ${agent} in the browser fixture…`;
+  status.textContent = `Running ${providers.map(provider => provider.name).join(", ")} with a low-token budget…`;
   try {
-    const response = await fetch("/api/runs/execute", {
+    const response = await fetch("/api/compare", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ agent, challengeId })
+      body: JSON.stringify({
+        task: document.querySelector("#task-input").value.trim(),
+        startUrl: document.querySelector("#start-url").value.trim(),
+        mode: document.querySelector("#token-mode").value,
+        providers
+      })
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Execution failed");
-    runs.push(result);
+    if (!response.ok) throw new Error(result.error || "Comparison failed");
+    for (const run of result.runs) {
+      runs.push(run);
+    }
     saveRuns();
     renderResults();
-    status.textContent = `${result.agent}: ${result.outcome === "pass" ? "PASS" : "FAIL"} — verified against fixture state${result.answer ? ` · Answer: ${result.answer}` : ""}`;
+    status.textContent = result.recommendation
+      ? `Best for this task: ${result.recommendation.name} — ${result.recommendation.reason}`
+      : "Comparison completed.";
   } catch (error) {
-    status.textContent = `Execution blocked: ${error.message}`;
+    status.textContent = `Comparison blocked: ${error.message}`;
   } finally {
     button.disabled = false;
   }
+});
+
+document.querySelector("#key-help").addEventListener("click", () => {
+  const links = [
+    "Grok: https://console.x.ai",
+    "Claude: https://console.anthropic.com/settings/keys",
+    "OpenAI: https://platform.openai.com/api-keys"
+  ];
+  window.prompt("API key links:", links.join("\n"));
 });
 
 async function shareRun(id) {
@@ -356,5 +398,4 @@ document.querySelector("#export-button").addEventListener("click", () => {
 renderChallenges();
 renderResults();
 renderSharedResult();
-loadChallengeOptions();
 loadServerRuns();

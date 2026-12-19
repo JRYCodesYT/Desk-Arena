@@ -77,6 +77,21 @@ h1 span { color: var(--green); }
 .runner-form { display: grid; grid-template-columns: 1fr 1.25fr auto; gap: 10px; align-items: end; }
 .runner-form label { color: #c8d0c0; font-size: 11px; font-weight: 600; }
 .runner-form select { width: 100%; min-height: 43px; margin-top: 6px; padding: 0 10px; border: 1px solid #394234; border-radius: 6px; background: #11150f; color: var(--text); }
+.compare-form { display: flex; flex-direction: column; gap: 14px; }
+.task-field { color: #c8d0c0; font-size: 11px; font-weight: 600; }
+.task-field textarea { width: 100%; margin-top: 7px; resize: vertical; min-height: 82px; }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.compare-grid label { color: #c8d0c0; font-size: 11px; font-weight: 600; }
+.compare-grid input, .compare-grid select { width: 100%; min-height: 41px; margin-top: 6px; }
+.provider-heading { display: flex; justify-content: space-between; align-items: center; color: #899385; font: 9px var(--mono); letter-spacing: .08em; }
+.provider-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.provider-card { display: flex; flex-direction: column; gap: 7px; padding: 10px; border: 1px solid #30392b; border-radius: 7px; background: #11150f; }
+.provider-name { display: flex; align-items: center; gap: 7px; }
+.provider-name input[type="checkbox"] { accent-color: var(--green); }
+.provider-name input:not([type="checkbox"]) { min-width: 0; flex: 1; border: 0; background: transparent; color: var(--text); font-weight: 600; }
+.provider-card input:not([type="checkbox"]) { width: 100%; }
+.run-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.run-actions > span { color: #7f8978; font-size: 10px; }
 .execute-status { grid-column: 1/-1; min-height: 18px; margin: 0; color: #aab6a0; font-size: 11px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr) 1.1fr; gap: 18px; padding: 26px 0; border-bottom: 1px solid #252a23; }
 .stat { min-height: 69px; border-right: 1px solid #2a3028; display: flex; flex-direction: column; align-items: flex-start; }
@@ -167,6 +182,7 @@ footer > a:last-child { color: #a7b099; }
   .runner-section { grid-template-columns: 1fr; }
   .runner-form { grid-template-columns: 1fr 1fr; }
   .runner-form button { grid-column: 1/-1; }
+  .compare-grid, .provider-grid { grid-template-columns: 1fr; }
   .stats-note { grid-column: 1/-1; justify-self: start; }
   .challenge-grid { grid-template-columns: 1fr; }
   .challenge-card { min-height: 195px; }
