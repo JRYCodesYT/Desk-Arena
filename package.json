@@ -1,8 +1,8 @@
 {
   "name": "desk-arena",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "A benchmark for computer-use agents.",
+  "description": "Compare local AI task plans for free with Ollama. No paid API keys.",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
@@ -28,7 +28,9 @@
       "!node_modules/.cache/**"
     ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "DeskArena-Setup-${version}.${ext}"
     },
     "nsis": {

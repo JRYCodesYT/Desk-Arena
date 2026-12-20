@@ -1,71 +1,69 @@
 # DeskArena
 
-**Can your agent use a desktop?** DeskArena is a local-first task router for desktop and browser agents.
+**Compare local AI plans without API keys or per-request charges.** DeskArena is a Windows desktop app that runs models through Ollama on your own computer, then highlights the strongest plan, the best balance, and the lowest-token option.
 
-## Compare local models for free
+> DeskArena compares generated plans. It does not execute tasks on your desktop, and its plan-fit score is a simple heuristic—not proof that a task was completed.
 
-DeskArena includes a free, local-only model comparison mode:
+## Screenshots
 
-- Install and run Ollama locally; no paid API keys are needed.
-- Download a model from inside DeskArena, then add multiple installed models to compare.
-- Compare highest plan-fit, balanced, and lowest-token-use picks.
-- Choose small, medium, or large response budgets.
-- Keep comparisons on the device; API cost is $0.
+**Task setup** — enter a task, choose a response budget, and add local models to compare.
 
-The local mode generates task plans only. It does not operate a user's desktop or prove a real-world task was completed. Its plan-fit score is a lightweight heuristic, not an independent AI judgment. All local models have the same $0 API price; recommendations compare plan-fit and local resource use, not model purchase prices.
+![DeskArena task setup with local model comparisons](screenshots/task-setup.png)
 
-## Run locally
+**Recommendation cards** — example UI showing plan-fit, balanced, and lower-token recommendations.
+
+![Illustrative sample recommendation cards; scores and plans are sample data](screenshots/sample-recommendations.png)
+
+The recommendation screenshot uses illustrative sample data to show the results layout; it is not a recorded model run.
+
+## Download for Windows
+
+Get the latest release from [GitHub Releases](https://github.com/JRYCodesYT/desk-arena/releases/latest). Download `DeskArena-Setup-1.0.0.exe`, run it, and follow the installer.
+
+## Get started — no API keys needed
+
+1. Install and open [Ollama for Windows](https://ollama.com/download).
+2. Launch DeskArena.
+3. In **Install a free local model**, keep `qwen3:4b` or enter another Ollama library model, then select **Download model**. Model files can take several gigabytes.
+4. Enter a task, choose a response budget, and use **+ Add comparison** to include more installed models (up to eight).
+5. Select **Compare local models**. DeskArena shows:
+   - **Highest plan fit** — the strongest score from its local keyword/structure heuristic.
+   - **Balanced pick** — plan fit weighed against response time and generated tokens.
+   - **Lowest compute** — fewest generated tokens among plans close to the top score.
+
+All comparisons run on the computer through Ollama and have **$0 API cost**. These options are not different paid price tiers; local models still use disk space, CPU/GPU, memory, and electricity. Start with a small model if your computer has limited memory.
+
+## What DeskArena sends
+
+Task text and model prompts are sent to the local Ollama service on your computer. The local model comparison feature does not call OpenAI, Anthropic, or xAI. Results are saved in the app's local browser storage unless you export them.
+
+## Development
+
+Requirements: Node.js 20+ and Ollama.
 
 ```sh
-npm install
-npx playwright install chromium
+npm ci
 npm start
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+For the Electron desktop app during development:
 
-## Windows desktop app
-
-```powershell
-npm install
-npx playwright install chromium
+```sh
 npm run desktop
 ```
 
-To build an installer:
+Run the API test suite:
 
-```powershell
-npm run package:win
+```sh
+npm test
 ```
 
-The installer is written to `dist/DeskArena-Setup-*.exe`. API keys are entered in the app and remain in memory for the current session.
+Create a Windows installer from Windows:
 
-## Optional cloud provider setup
-
-Cloud API adapters remain available in the server API, but the desktop comparison UI does not require or use them.
-
-Install Ollama from [ollama.com/download](https://ollama.com/download) and open it. Then use **Download model** in DeskArena to download a model and **+ Add comparison** to compare more. Model files may take multiple GB of disk space. Running models uses local CPU/GPU and electricity; there is no API usage fee.
-
-## What works
-
-- Reproducible browser task fixtures.
-- Local model discovery and in-app model downloads through Ollama.
-- Add and compare up to eight local models per task.
-- Three recommendation views: highest plan fit, balanced, and lowest token use.
-- Local run history and plan-fit metrics.
-
-## Next up
-
-- Real desktop task execution and independent verification for local models.
-- Calibrated task-quality evaluation beyond simple plan-fit heuristics.
-- Persistent database and optional leaderboard.
-
-## Project files
-
-- `server.js` — benchmark API and agent runners
-- `main.js` — Windows desktop shell
-- `public/` — benchmark interface
-- `fixtures/` — reproducible desktop task pages
+```powershell
+npm ci
+npm run package:win
+```
 
 ## License
 
