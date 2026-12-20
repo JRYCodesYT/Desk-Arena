@@ -2,15 +2,17 @@
 
 **Can your agent use a desktop?** DeskArena is a local-first task router for desktop and browser agents.
 
-## Unique mode: prove the cheapest route
+## Compare local models for free
 
-DeskArena treats a task as a routing problem:
+DeskArena includes a free, local-only model comparison mode:
 
-- Try the lowest-cost eligible provider first.
-- Stop at the first verified pass unless thorough mode is selected.
-- Reorder providers using success history from the same app host and task.
-- Never claim an outcome without a pass/fail verdict and a proof receipt.
-- Keep task/provider evidence in the local run ledger.
+- Install and run Ollama locally; no paid API keys are needed.
+- Download a model from inside DeskArena, then add multiple installed models to compare.
+- Compare highest plan-fit, balanced, and lowest-token-use picks.
+- Choose small, medium, or large response budgets.
+- Keep comparisons on the device; API cost is $0.
+
+The local mode generates task plans only. It does not operate a user's desktop or prove a real-world task was completed. Its plan-fit score is a lightweight heuristic, not an independent AI judgment. All local models have the same $0 API price; recommendations compare plan-fit and local resource use, not model purchase prices.
 
 ## Run locally
 
@@ -38,32 +40,24 @@ npm run package:win
 
 The installer is written to `dist/DeskArena-Setup-*.exe`. API keys are entered in the app and remain in memory for the current session.
 
-## Provider setup
+## Optional cloud provider setup
 
-### Grok
+Cloud API adapters remain available in the server API, but the desktop comparison UI does not require or use them.
 
-Set `XAI_API_KEY`, or enter the key in the app.
-
-### Claude
-
-Set `ANTHROPIC_API_KEY`, or enter the key in the app.
-
-### OpenAI
-
-Set `OPENAI_API_KEY`, or enter the key in the app.
+Install Ollama from [ollama.com/download](https://ollama.com/download) and open it. Then use **Download model** in DeskArena to download a model and **+ Add comparison** to compare more. Model files may take multiple GB of disk space. Running models uses local CPU/GPU and electricity; there is no API usage fee.
 
 ## What works
 
 - Reproducible browser task fixtures.
-- Grok, Claude, OpenAI, and external browser-agent adapters.
-- Server-side fixture verification for pass/fail results.
-- Budgeted, first-pass routing.
-- Local run history and proof receipts.
+- Local model discovery and in-app model downloads through Ollama.
+- Add and compare up to eight local models per task.
+- Three recommendation views: highest plan fit, balanced, and lowest token use.
+- Local run history and plan-fit metrics.
 
 ## Next up
 
-- Exact provider usage and cost accounting.
-- Screenshot and action trace storage.
+- Real desktop task execution and independent verification for local models.
+- Calibrated task-quality evaluation beyond simple plan-fit heuristics.
 - Persistent database and optional leaderboard.
 
 ## Project files

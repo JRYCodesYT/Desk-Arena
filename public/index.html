@@ -30,65 +30,46 @@
             <label class="task-field">What should the agents do?
               <textarea id="task-input" rows="3" placeholder="Example: Open my expense report, find the largest charge, and summarize why it was flagged." required></textarea>
             </label>
-            <div class="compare-grid">
-              <label>Start URL <span class="optional">(optional)</span>
-                <input id="start-url" type="url" placeholder="https://app.example.com">
-              </label>
-              <label>Spending strategy
-                <select id="token-mode">
-                  <option value="strict">Proof first — cheapest then stop</option>
-                  <option value="balanced" selected>Balanced — local learning + stop</option>
-                  <option value="thorough">Proof more — try 2–3 agents</option>
-                </select>
-              </label>
-            </div>
-            <div class="compare-grid">
-              <label>Maximum spend
-                <select id="budget-usd">
-                  <option value="0.01">$0.01 — one cheap attempt</option>
-                  <option value="0.03" selected>$0.03 — safe default</option>
-                  <option value="0.10">$0.10 — thorough comparison</option>
-                </select>
-              </label>
-              <label>Device memory
-                <select id="memory-mode">
-                  <option value="adaptive" selected>Adaptive — learn this task and app</option>
-                  <option value="blind">Blind — ignore previous runs</option>
-                </select>
-              </label>
-            </div>
             <div class="provider-heading">
-              <span>AGENTS WITH KEYS</span>
-              <button id="key-help" class="text-button" type="button">How do I get a key? ↗</button>
+              <span>LOCAL MODELS — NO API KEYS OR USAGE FEES</span>
+              <div class="provider-actions">
+                <a class="text-button" href="https://ollama.com/download" target="_blank" rel="noreferrer">Get Ollama ↗</a>
+                <button id="refresh-models" class="text-button" type="button">Refresh models</button>
+                <button id="add-model" class="text-button" type="button">+ Add comparison</button>
+              </div>
             </div>
-            <div class="provider-grid">
-              <div class="provider-card">
-                <label class="provider-name"><input type="checkbox" id="enable-grok" checked><input id="grok-name" value="Grok" maxlength="40" aria-label="Grok display name"></label>
-                <input id="grok-key" type="password" autocomplete="off" placeholder="Grok API key">
-                <input id="grok-model" value="grok-4-1-fast-reasoning" placeholder="Model" aria-label="Grok model">
-              </div>
-              <div class="provider-card">
-                <label class="provider-name"><input type="checkbox" id="enable-claude" checked><input id="claude-name" value="Claude" maxlength="40" aria-label="Claude display name"></label>
-                <input id="claude-key" type="password" autocomplete="off" placeholder="Claude API key">
-                <input id="claude-model" value="claude-haiku-4-5" placeholder="Model" aria-label="Claude model">
-              </div>
-              <div class="provider-card">
-                <label class="provider-name"><input type="checkbox" id="enable-openai" checked><input id="openai-name" value="OpenAI" maxlength="40" aria-label="OpenAI display name"></label>
-                <input id="openai-key" type="password" autocomplete="off" placeholder="OpenAI API key">
-                <input id="openai-model" value="computer-use-preview" placeholder="Model" aria-label="OpenAI model">
-              </div>
+            <div class="model-download">
+              <label>Install a free local model
+                <input id="download-model-name" value="qwen3:4b" maxlength="120">
+              </label>
+              <button id="download-model" class="button button-quiet" type="button">Download model</button>
+            </div>
+            <datalist id="ollama-model-list"></datalist>
+            <div id="local-models" class="local-models"></div>
+            <div class="compare-grid">
+              <label>Response budget
+                <select id="token-mode">
+                  <option value="strict">Low — fastest, shortest answer</option>
+                  <option value="balanced" selected>Medium — balanced answer</option>
+                  <option value="thorough">High — most detailed answer</option>
+                </select>
+              </label>
+              <label>Task to compare
+                <span class="optional">Models produce plans; this does not operate your desktop.</span>
+              </label>
             </div>
             <div class="run-actions">
-              <span id="key-status">Keys stay in this app session.</span>
-              <button class="button button-primary" type="submit">Compare agents <span aria-hidden="true">↗</span></button>
+              <span id="key-status">Runs locally. Estimated API cost: $0.00.</span>
+              <button class="button button-primary" type="submit">Compare local models <span aria-hidden="true">↗</span></button>
             </div>
           </form>
           <p id="compare-status" class="execute-status" role="status"></p>
+          <div id="comparison-picks" class="comparison-picks" hidden></div>
         </section>
 
         <section class="stats" aria-label="Run summary">
           <div class="stat"><span class="stat-label">RECORDED RUNS</span><strong id="run-count">0</strong><span class="stat-note">on this device</span></div>
-          <div class="stat"><span class="stat-label">TASKS PASSED</span><strong id="pass-rate">—</strong><span class="stat-note">across all agents</span></div>
+          <div class="stat"><span class="stat-label">VERIFIED TASKS PASSED</span><strong id="pass-rate">—</strong><span class="stat-note">only automated verified runs</span></div>
           <div class="stat"><span class="stat-label">AGENTS TESTED</span><strong id="agent-count">0</strong><span class="stat-note">in your scorecard</span></div>
           <div class="stats-note"><span class="privacy-icon" aria-hidden="true">◈</span> Your runs stay in this browser.<br>Share only what you choose.</div>
         </section>
@@ -126,7 +107,7 @@
               <span>Choose a challenge above, try it with an agent, then log the result here.</span>
             </div>
           </div>
-          <p class="disclaimer">Automated runs are verified against the active task state. Custom app verification depends on the page's visible result.</p>
+          <p class="disclaimer">Local Ollama runs compare plans only. All three are free of API charges; “lowest compute” means fewer generated tokens, not a lower price. No model is guaranteed to complete or verify desktop actions.</p>
         </section>
 
         <section class="run-panel" id="run-panel" aria-labelledby="run-title" hidden>

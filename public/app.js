@@ -103,20 +103,21 @@ function challengeName(id) {
 }
 
 function renderResults() {
-  const passes = runs.filter((run) => run.outcome === "pass").length;
+  const verifiedRuns = runs.filter((run) => run.verified);
+  const passes = verifiedRuns.filter((run) => run.outcome === "pass").length;
   const agents = new Set(runs.map((run) => run.agent.toLowerCase()));
   document.querySelector("#run-count").textContent = String(runs.length);
-  document.querySelector("#pass-rate").textContent = runs.length ? `${Math.round(passes / runs.length * 100)}%` : "—";
+  document.querySelector("#pass-rate").textContent = verifiedRuns.length ? `${Math.round(passes / verifiedRuns.length * 100)}%` : "—";
   document.querySelector("#agent-count").textContent = String(agents.size);
   emptyState.hidden = runs.length > 0;
   resultsBody.innerHTML = [...runs].reverse().map((run) => `
     <tr>
       <td>${escapeHtml(run.agent)}</td>
-      <td>${escapeHtml(challengeName(run.challengeId))}</td>
-      <td><span class="status-pill ${run.outcome}">${run.outcome === "pass" ? "✓ Pass" : "× Fail"}</span></td>
+      <td>${escapeHtml(run.task ? run.task.slice(0, 70) : challengeName(run.challengeId))}</td>
+      <td><span class="status-pill ${run.evaluation ? "plan" : run.outcome}">${run.evaluation ? `${run.evaluation.score}/100 plan fit` : run.outcome === "pass" ? "✓ Pass" : "× Fail"}</span></td>
       <td>${run.seconds.toFixed(1)}s</td>
       <td>$${run.cost.toFixed(3)}</td>
-      <td><button class="row-share" type="button" data-share="${escapeHtml(run.id)}">Share</button></td>
+      <td>${run.evaluation ? '<span class="stat-note">Local plan</span>' : `<button class="row-share" type="button" data-share="${escapeHtml(run.id)}">Share</button>`}</td>
     </tr>
   `).join("");
 }
@@ -228,76 +229,158 @@ async function loadChallengeOptions() {
   }
 }
 
+function addLocalModelRow(value = "") {
+  const row = document.createElement("div");
+  row.className = "local-model-row";
+  row.innerHTML = `<label>Model <input class="local-model-input" list="ollama-model-list" placeholder="e.g. llama3.2" value="${escapeHtml(value)}"></label><button class="remove-model" type="button" aria-label="Remove model">Remove</button>`;
+  row.querySelector(".remove-model").addEventListener("click", () => {
+    if (document.querySelectorAll(".local-model-row").length === 1) {
+      row.querySelector("input").value = "";
+      return;
+    }
+    row.remove();
+  });
+  document.querySelector("#local-models").append(row);
+}
+
+async function refreshLocalModels() {
+  const status = document.querySelector("#compare-status");
+  try {
+    const response = await fetch("/api/local/models");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not connect to Ollama.");
+    if (!data.available) throw new Error(data.error || "Could not connect to Ollama.");
+    document.querySelector("#ollama-model-list").innerHTML = data.models
+      .map(model => `<option value="${escapeHtml(model.name)}"></option>`).join("");
+    const firstInput = document.querySelector(".local-model-input");
+    if (firstInput && !firstInput.value && data.models.length) firstInput.value = data.models[0].name;
+    status.textContent = data.models.length
+      ? `${data.models.length} local model(s) available. No API key required.`
+      : "Ollama is running, but no models are installed. Install a model in the Ollama app, then refresh.";
+  } catch (error) {
+    status.textContent = `Local models unavailable: ${error.message} Install Ollama, open it once, then refresh models.`;
+  }
+}
+
+document.querySelector("#add-model").addEventListener("click", () => {
+  if (document.querySelectorAll(".local-model-row").length >= 8) {
+    document.querySelector("#compare-status").textContent = "Compare up to 8 local models at a time.";
+    return;
+  }
+  addLocalModelRow();
+});
+document.querySelector("#refresh-models").addEventListener("click", () => void refreshLocalModels());
+document.querySelector("#download-model").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = document.querySelector("#compare-status");
+  const model = document.querySelector("#download-model-name").value.trim();
+  if (!model) {
+    status.textContent = "Enter an Ollama model name to download.";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = `Downloading ${model} from Ollama. Model downloads may be several GB; no API key or API payment is used.`;
+  try {
+    const response = await fetch("/api/local/pull", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model })
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Download failed");
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (!line) continue;
+        const progress = JSON.parse(line);
+        if (progress.error) throw new Error(progress.error);
+        if (progress.total) {
+          const percent = Math.floor(progress.completed / progress.total * 100);
+          status.textContent = `${model}: ${progress.status || "Downloading"} — ${percent}%`;
+        } else if (progress.status) {
+          status.textContent = `${model}: ${progress.status}`;
+        }
+      }
+    }
+    status.textContent = `${model} is installed and ready.`;
+    addLocalModelRow(model);
+    await refreshLocalModels();
+  } catch (error) {
+    status.textContent = `Model download failed: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
+addLocalModelRow();
+void refreshLocalModels();
+
 document.querySelector("#compare-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const status = document.querySelector("#compare-status");
-  const button = event.currentTarget.querySelector("button");
-  const providers = [];
-  const grokKey = document.querySelector("#grok-key").value.trim();
-  const claudeKey = document.querySelector("#claude-key").value.trim();
-  const openaiKey = document.querySelector("#openai-key").value.trim();
-  if (document.querySelector("#enable-grok").checked) providers.push({
-    id: "grok", name: document.querySelector("#grok-name").value.trim() || "Grok",
-    key: grokKey, model: document.querySelector("#grok-model").value.trim()
-  });
-  if (document.querySelector("#enable-claude").checked) providers.push({
-    id: "claude", name: document.querySelector("#claude-name").value.trim() || "Claude",
-    key: claudeKey, model: document.querySelector("#claude-model").value.trim()
-  });
-  if (document.querySelector("#enable-openai").checked) providers.push({
-    id: "openai", name: document.querySelector("#openai-name").value.trim() || "OpenAI",
-    key: openaiKey, model: document.querySelector("#openai-model").value.trim()
-  });
-  if (!providers.length) {
-    status.textContent = "Enable at least one agent.";
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  const models = [...document.querySelectorAll(".local-model-input")]
+    .map(input => input.value.trim()).filter(Boolean);
+  if (models.length > 8) {
+    status.textContent = "Compare up to 8 local models at a time.";
     return;
   }
-  const missing = providers.filter(provider => !provider.key);
-  if (missing.length) {
-    status.textContent = `Missing keys: ${missing.map(provider => provider.name).join(", ")}.`;
+  if (!models.length) {
+    status.textContent = "Add at least one installed local model.";
     return;
   }
 
   button.disabled = true;
-  status.textContent = `Running ${providers.map(provider => provider.name).join(", ")} with a low-token budget…`;
+  document.querySelector("#comparison-picks").hidden = true;
+  status.textContent = `Comparing ${models.length} local model(s). This may take a little while; no cloud APIs are called.`;
   try {
-    const response = await fetch("/api/compare", {
+    const response = await fetch("/api/compare/local", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         task: document.querySelector("#task-input").value.trim(),
-        startUrl: document.querySelector("#start-url").value.trim(),
-        mode: document.querySelector("#token-mode").value,
-        budgetUsd: Number(document.querySelector("#budget-usd").value),
-        memory: document.querySelector("#memory-mode").value,
-        providers
+        models,
+        mode: document.querySelector("#token-mode").value
       })
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Comparison failed");
-    for (const run of result.runs) {
-      runs.push(run);
-    }
+    runs.push(...result.runs);
     saveRuns();
     renderResults();
-    status.textContent = result.recommendation
-      ? `Best: ${result.recommendation.name}. ${result.recommendation.reason} ${result.stoppedReason} Proof: ${result.proofReceipt}`
-      : "Comparison completed.";
+    renderComparisonPicks(result);
+    status.textContent = `${result.runs.length} plan(s) compared. They are suggestions only—not verified desktop actions.`;
   } catch (error) {
-    status.textContent = `Comparison blocked: ${error.message}`;
+    status.textContent = `Comparison failed: ${error.message}`;
   } finally {
     button.disabled = false;
   }
 });
 
-document.querySelector("#key-help").addEventListener("click", () => {
-  const links = [
-    "Grok: https://console.x.ai",
-    "Claude: https://console.anthropic.com/settings/keys",
-    "OpenAI: https://platform.openai.com/api-keys"
+function renderComparisonPicks(result) {
+  const panel = document.querySelector("#comparison-picks");
+  const picks = [
+    ["Highest plan fit", result.recommendations.bestFit, "Best task-fit score · $0 API cost"],
+    ["Balanced pick", result.recommendations.balanced, "Fit weighed against speed and tokens"],
+    ["Lowest compute", result.recommendations.lowestUse, "Least tokens among close-scoring plans"]
   ];
-  window.prompt("API key links:", links.join("\n"));
-});
+  panel.innerHTML = picks.map(([title, run, note]) => `
+    <article class="pick-card">
+      <span class="pick-note">${escapeHtml(note)}</span>
+      <h3>${escapeHtml(title)}</h3>
+      ${run ? `<strong>${escapeHtml(run.agent)}</strong><span>${run.evaluation.score}/100 heuristic fit · ${run.seconds.toFixed(1)}s · ${run.evaluation.tokens} tokens · $0</span><details><summary>View plan</summary><pre>${escapeHtml(run.answer)}</pre></details>` : "<span>No comparison result</span>"}
+    </article>
+  `).join("");
+  panel.hidden = false;
+}
 
 async function shareRun(id) {
   const run = runs.find((candidate) => candidate.id === id);

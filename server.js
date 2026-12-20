@@ -73,6 +73,182 @@ app.get("/api/runs", (_req, res) => {
   res.json([...runs.values()].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)));
 });
 
+function ollamaBaseUrl() {
+  const configured = new URL(process.env.OLLAMA_HOST || "http://127.0.0.1:11434");
+  if (!["127.0.0.1", "localhost", "::1"].includes(configured.hostname)) {
+    throw new Error("Ollama must be running on this computer; remote Ollama hosts are not supported.");
+  }
+  return configured.origin;
+}
+
+app.get("/api/local/models", async (_req, res) => {
+  try {
+    const response = await fetch(`${ollamaBaseUrl()}/api/tags`, { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return res.json({ available: false, models: [], error: `Ollama returned HTTP ${response.status}` });
+    const data = await response.json();
+    res.json({ available: true, models: (data.models || []).map(model => ({ name: model.name, size: model.size })) });
+  } catch (error) {
+    res.json({ available: false, models: [], error: `Cannot reach local Ollama at 127.0.0.1:11434 (${error.message})` });
+  }
+});
+
+app.post("/api/local/pull", async (req, res) => {
+  const model = String(req.body.model || "").trim();
+  if (!/^[\w.:-]{1,120}$/.test(model)) {
+    return res.status(400).json({ error: "Enter a valid Ollama model name, for example qwen3:4b." });
+  }
+  try {
+    const response = await fetch(`${ollamaBaseUrl()}/api/pull`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model, stream: true }),
+      signal: AbortSignal.timeout(30 * 60 * 1000)
+    });
+    if (!response.ok) return res.status(502).json({ error: `Ollama returned HTTP ${response.status}` });
+    res.setHeader("content-type", "application/x-ndjson; charset=utf-8");
+    for await (const chunk of response.body) {
+      if (!res.write(chunk)) await new Promise(resolve => res.once("drain", resolve));
+    }
+    res.end();
+  } catch (error) {
+    if (!res.headersSent) {
+      res.status(503).json({ error: `Could not download from local Ollama. Install and open Ollama first. ${error.message}` });
+    } else {
+      res.end();
+    }
+  }
+});
+
+function scoreLocalPlan(task, content) {
+  let parsed = null;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    const match = content.match(/\{[\s\S]*\}/);
+    if (match) {
+      try { parsed = JSON.parse(match[0]); } catch { parsed = null; }
+    }
+  }
+  const plan = Array.isArray(parsed?.steps) ? parsed.steps : [];
+  const checks = Array.isArray(parsed?.checks) ? parsed.checks : [];
+  const text = `${content} ${plan.join(" ")} ${checks.join(" ")}`.toLowerCase();
+  const words = task.toLowerCase().match(/[a-z0-9]{4,}/g) || [];
+  const stop = new Set(["then", "that", "this", "with", "from", "your", "have", "what", "when", "where", "into", "please", "open", "find", "task"]);
+  const terms = [...new Set(words.filter(word => !stop.has(word)))];
+  const covered = terms.filter(word => text.includes(word)).length;
+  const coverage = terms.length ? covered / terms.length : 0;
+  const stepCount = plan.length || (content.match(/(?:^|\n)\s*(?:\d+[.)]|[-*])\s+/g) || []).length;
+  const actionability = Math.min(stepCount, 5) / 5;
+  const verification = checks.length ? 1 : /verify|confirm|check|success|complete/i.test(content) ? 0.6 : 0;
+  const score = Math.round(Math.min(100, coverage * 50 + actionability * 30 + verification * 20));
+  return { score, termsCovered: covered, termsTotal: terms.length, stepCount, hasChecks: verification > 0 };
+}
+
+app.post("/api/compare/local", async (req, res) => {
+  const task = String(req.body.task || "").trim();
+  const models = [...new Set((Array.isArray(req.body.models) ? req.body.models : [])
+    .map(model => String(model).trim()).filter(Boolean))];
+  const mode = ["strict", "balanced", "thorough"].includes(req.body.mode) ? req.body.mode : "balanced";
+  if (!task) return res.status(400).json({ error: "Type a task first." });
+  if (task.length > 2000) return res.status(400).json({ error: "Keep the task under 2,000 characters." });
+  if (!models.length) return res.status(400).json({ error: "Add at least one local model." });
+  if (models.length > 8) return res.status(400).json({ error: "Compare up to 8 local models at a time." });
+
+  let baseUrl;
+  try {
+    baseUrl = ollamaBaseUrl();
+    const tagResponse = await fetch(`${baseUrl}/api/tags`, { signal: AbortSignal.timeout(3000) });
+    if (!tagResponse.ok) throw new Error(`Ollama returned HTTP ${tagResponse.status}`);
+    const tags = await tagResponse.json();
+    const installed = new Set((tags.models || []).map(model => model.name));
+    const missing = models.filter(model => !installed.has(model));
+    if (missing.length) {
+      return res.status(400).json({ error: `Not installed in Ollama: ${missing.join(", ")}. Install them in the Ollama app, then refresh.` });
+    }
+  } catch (error) {
+    return res.status(503).json({ error: `Ollama is not available locally. Install and open Ollama, then try again. ${error.message}` });
+  }
+
+  const tokenLimits = { strict: 128, balanced: 384, thorough: 768 };
+  const maxTokens = tokenLimits[mode];
+  const results = [];
+  for (const model of models) {
+    const started = Date.now();
+    try {
+      const response = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal: AbortSignal.timeout(180000),
+        body: JSON.stringify({
+          model,
+          stream: false,
+          format: {
+            type: "object",
+            properties: {
+              steps: { type: "array", items: { type: "string" } },
+              checks: { type: "array", items: { type: "string" } }
+            },
+            required: ["steps", "checks"]
+          },
+          options: { num_predict: maxTokens, temperature: 0.2 },
+          messages: [
+            { role: "system", content: "Create a concise, practical plan for the user's task. Do not claim to perform it. Return JSON with an ordered steps array and a checks array describing how a person could confirm completion. Keep steps within the response budget." },
+            { role: "user", content: task }
+          ]
+        })
+      });
+      if (!response.ok) throw new Error(`Ollama HTTP ${response.status}: ${await response.text()}`);
+      const data = await response.json();
+      const answer = data.message?.content || "";
+      const elapsed = Number(((Date.now() - started) / 1000).toFixed(1));
+      const tokens = Number(data.eval_count || answer.trim().split(/\s+/).filter(Boolean).length);
+      const evaluation = scoreLocalPlan(task, answer);
+      const run = {
+        id: crypto.randomUUID(),
+        agent: model,
+        provider: "ollama-local",
+        challengeId: "custom-task",
+        task,
+        outcome: "plan",
+        seconds: elapsed,
+        cost: 0,
+        answer,
+        evaluation: { ...evaluation, tokens, responseBudget: maxTokens },
+        notes: `Local plan comparison · ${mode} response budget`,
+        recordedAt: new Date().toISOString(),
+        verified: false
+      };
+      results.push(run);
+      runs.set(run.id, run);
+    } catch (error) {
+      results.push({ model, error: error.message });
+    }
+  }
+
+  const successful = results.filter(result => result.evaluation);
+  if (!successful.length) {
+    return res.status(502).json({ error: results.map(result => `${result.model}: ${result.error}`).join("; ") });
+  }
+  const bestFit = [...successful].sort((a, b) => b.evaluation.score - a.evaluation.score || a.seconds - b.seconds)[0];
+  const balanced = [...successful].sort((a, b) => {
+    const scoreA = a.evaluation.score - Math.min(20, a.seconds * 0.25) - Math.min(20, a.evaluation.tokens / 50);
+    const scoreB = b.evaluation.score - Math.min(20, b.seconds * 0.25) - Math.min(20, b.evaluation.tokens / 50);
+    return scoreB - scoreA;
+  })[0];
+  const bestScore = Math.max(...successful.map(result => result.evaluation.score));
+  const efficientCandidates = successful.filter(result => result.evaluation.score >= bestScore - 15);
+  const lowestUse = [...(efficientCandidates.length ? efficientCandidates : successful)]
+    .sort((a, b) => a.evaluation.tokens - b.evaluation.tokens || a.seconds - b.seconds)[0];
+
+  res.json({
+    runs: successful,
+    errors: results.filter(result => result.error),
+    localOnly: true,
+    recommendations: { bestFit, balanced, lowestUse },
+    notice: "Plans are AI-generated suggestions scored by a simple local heuristic. They are not verified actions or proof of task completion. Ollama makes no cloud API calls."
+  });
+});
+
 function verifierResult(challenge, state, answer) {
   const text = String(answer || "").toLowerCase();
   if (challenge.verifier === "northstar-invoice") {
