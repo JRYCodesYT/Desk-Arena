@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#10130f">
     <meta name="description" content="Compare local AI task plans for free with Ollama. No paid API keys or cloud inference.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <title>DeskArena — Compare local task plans</title>
+    <title>DeskArena | Compare local models</title>
     <link rel="stylesheet" href="styles.css">
     <script src="app.js" defer></script>
   </head>
@@ -17,29 +17,28 @@
           <span class="brand-mark" aria-hidden="true">D<span>A</span></span>
           <span>DeskArena</span>
         </a>
-        <span class="local-badge"><span aria-hidden="true"></span> LOCAL · NO API KEYS</span>
+        <span class="local-badge"><span aria-hidden="true"></span> Local only</span>
       </header>
 
       <main>
         <section class="runner-section" id="runner">
           <div>
-            <p class="eyebrow"><span class="eyebrow-line"></span> MODEL COMPARISON</p>
             <h2>Compare local plans</h2>
           </div>
           <form id="compare-form" class="compare-form">
-            <label class="task-field">What should the agents do?
+            <label class="task-field">What should the models plan?
               <textarea id="task-input" rows="3" placeholder="Example: Open my expense report, find the largest charge, and summarize why it was flagged." required></textarea>
             </label>
             <div class="provider-heading">
-              <span>LOCAL MODELS — NO API KEYS OR USAGE FEES</span>
+              <span>Ollama models</span>
               <div class="provider-actions">
-                <a class="text-button" href="https://ollama.com/download" target="_blank" rel="noreferrer">Get Ollama ↗</a>
+                <a class="text-button" href="https://ollama.com/download" target="_blank" rel="noreferrer">Get Ollama</a>
                 <button id="refresh-models" class="text-button" type="button">Refresh models</button>
-                <button id="add-model" class="text-button" type="button">+ Add comparison</button>
+                <button id="add-model" class="text-button" type="button">+ Add model</button>
               </div>
             </div>
             <div class="model-download">
-              <label>Install a free local model
+              <label>Download an Ollama model
                 <input id="download-model-name" value="qwen3:4b" maxlength="120">
               </label>
               <button id="download-model" class="button button-quiet" type="button">Download model</button>
@@ -49,18 +48,16 @@
             <div class="compare-grid">
               <label>Response budget
                 <select id="token-mode">
-                  <option value="strict">Low — fastest, shortest answer</option>
-                  <option value="balanced" selected>Medium — balanced answer</option>
-                  <option value="thorough">High — most detailed answer</option>
+                  <option value="strict">Low (128 tokens)</option>
+                  <option value="balanced" selected>Medium (384 tokens)</option>
+                  <option value="thorough">High (768 tokens)</option>
                 </select>
               </label>
-              <label>Task to compare
-                <span class="optional">Models produce plans; this does not operate your desktop.</span>
-              </label>
+              <p class="optional">DeskArena compares plans. It doesn’t run them.</p>
             </div>
             <div class="run-actions">
-              <span id="key-status">Runs locally. Estimated API cost: $0.00.</span>
-              <button class="button button-primary" type="submit">Compare local models <span aria-hidden="true">↗</span></button>
+              <span id="key-status">No API key needed.</span>
+              <button class="button button-primary" type="submit">Compare models</button>
             </div>
           </form>
           <p id="compare-status" class="execute-status" role="status"></p>
@@ -70,7 +67,7 @@
         <section class="stats" aria-label="Run summary">
           <div class="stat"><span class="stat-label">RECORDED RUNS</span><strong id="run-count">0</strong><span class="stat-note">on this device</span></div>
           <div class="stat"><span class="stat-label">VERIFIED TASKS PASSED</span><strong id="pass-rate">—</strong><span class="stat-note">only automated verified runs</span></div>
-          <div class="stat"><span class="stat-label">AGENTS TESTED</span><strong id="agent-count">0</strong><span class="stat-note">in your scorecard</span></div>
+          <div class="stat"><span class="stat-label">MODELS COMPARED</span><strong id="agent-count">0</strong><span class="stat-note">on this device</span></div>
           <div class="stats-note"><span class="privacy-icon" aria-hidden="true">◈</span> Your runs stay in this browser.<br>Share only what you choose.</div>
         </section>
 
