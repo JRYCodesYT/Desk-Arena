@@ -37,8 +37,15 @@ async function waitForServer() {
 }
 
 app.whenReady().then(async () => {
-  process.chdir(__dirname);
-  require("./server.js");
+  try {
+    process.chdir(__dirname);
+    require("./server.js");
+  } catch (error) {
+    require("electron").dialog.showErrorBox("DeskArena startup failed", String(error?.stack || error));
+    app.quit();
+    return;
+  }
+  await new Promise(resolve => setTimeout(resolve, 300));
   const ready = await waitForServer();
   if (ready) createWindow();
   else {

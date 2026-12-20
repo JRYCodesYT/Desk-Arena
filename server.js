@@ -629,6 +629,7 @@ app.post("/api/runs/manual", (req, res) => {
   res.status(201).json(run);
 });
 
-app.listen(PORT, "127.0.0.1", () => {
+const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`DeskArena running at http://127.0.0.1:${PORT}`);
 });
+module.exports = server;
