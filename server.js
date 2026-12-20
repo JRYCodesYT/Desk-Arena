@@ -199,7 +199,8 @@ app.post("/api/compare/local", async (req, res) => {
       });
       if (!response.ok) throw new Error(`Ollama HTTP ${response.status}: ${await response.text()}`);
       const data = await response.json();
-      const answer = data.message?.content || "";
+      const answer = typeof data.message?.content === "string" ? data.message.content.trim() : "";
+      if (!answer) throw new Error("Ollama returned an empty plan. Try a larger response budget or a different model.");
       const elapsed = Number(((Date.now() - started) / 1000).toFixed(1));
       const tokens = Number(data.eval_count || answer.trim().split(/\s+/).filter(Boolean).length);
       const evaluation = scoreLocalPlan(task, answer);
