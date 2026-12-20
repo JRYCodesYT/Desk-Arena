@@ -25,7 +25,7 @@ before(async () => {
     if (req.url === "/api/tags") {
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify({
-        models: [{ name: "small:latest", size: 100 }, { name: "medium:latest", size: 200 }]
+        models: [{ name: "small:latest", size: 100 }, { name: "medium:latest", size: 200 }, { name: "empty:latest", size: 300 }]
       }));
     }
     if (req.url === "/api/pull") {
@@ -44,7 +44,7 @@ before(async () => {
         };
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({
-          message: { content: JSON.stringify(plan) },
+          message: { content: model === "empty:latest" ? " \n " : JSON.stringify(plan) },
           eval_count: model.startsWith("small") ? 16 : 34
         }));
       });
@@ -84,7 +84,7 @@ test("discovers local models, proxies model downloads, and compares without API 
   const modelsResponse = await fetch(`${appUrl}/api/local/models`);
   const models = await modelsResponse.json();
   assert.equal(models.available, true);
-  assert.deepEqual(models.models.map(model => model.name), ["small:latest", "medium:latest"]);
+  assert.deepEqual(models.models.map(model => model.name), ["small:latest", "medium:latest", "empty:latest"]);
 
   const pullResponse = await fetch(`${appUrl}/api/local/pull`, {
     method: "POST",
@@ -122,4 +122,24 @@ test("rejects models that are not installed locally", async () => {
   });
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /Not installed/);
+});
+
+test("blank Ollama replies cannot appear in recommendations", async () => {
+  async function compare(models) {
+    return fetch(`${appUrl}/api/compare/local`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ task: "Sort files", models })
+    });
+  }
+  const failed = await compare(["empty:latest"]);
+  assert.equal(failed.status, 502);
+  assert.match((await failed.json()).error, /empty plan/);
+
+  const mixed = await compare(["empty:latest", "small:latest"]);
+  assert.equal(mixed.status, 200);
+  const result = await mixed.json();
+  assert.deepEqual(result.runs.map(run => run.agent), ["small:latest"]);
+  assert.deepEqual(result.errors.map(error => error.model), ["empty:latest"]);
+  assert.ok(Object.values(result.recommendations).every(run => run.agent === "small:latest"));
 });
