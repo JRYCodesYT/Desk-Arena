@@ -27,7 +27,7 @@ jobs:
         run: npx electron-builder --win portable --x64
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: DeskArena-Windows
           path: dist/*.exe
