@@ -1,0 +1,55 @@
+name: Test Windows installer
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package:win
+      - name: Check a clean install and launch
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem -LiteralPath dist -Filter 'DeskArena-Setup-*.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'Installer not found' }
+          $install = Join-Path $env:RUNNER_TEMP 'DeskArenaSmoke'
+          $installer = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$install" -WindowStyle Hidden -PassThru -Wait
+          if ($installer.ExitCode -ne 0) { throw "Setup exited with $($installer.ExitCode)" }
+          $exe = Join-Path $install 'DeskArena.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'DeskArena.exe not found after setup' }
+          $p = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($p.HasExited) { throw "DeskArena exited with $($p.ExitCode)" }
+              try {
+                $resp = Invoke-WebRequest 'http://127.0.0.1:8000/' -TimeoutSec 2
+                if ($resp.Content -match 'id="compare-form"') { $ready = $true; break }
+              } catch { }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw 'DeskArena did not serve its comparison screen' }
+            $models = Invoke-RestMethod 'http://127.0.0.1:8000/api/local/models' -TimeoutSec 5
+            if ($models.available -ne $false -or -not $models.error) {
+              throw 'Expected a clear Ollama-not-running response on the clean runner'
+            }
+            Write-Host 'Installed, launched, loaded comparison screen, and handled missing Ollama'
+          } finally {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+          }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DeskArena-Windows-test-build
+          path: dist/DeskArena-Setup-*.exe
+          if-no-files-found: error
