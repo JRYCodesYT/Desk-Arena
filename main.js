@@ -38,7 +38,6 @@ async function waitForServer() {
 
 app.whenReady().then(async () => {
   try {
-    process.chdir(__dirname);
     require("./server.js");
   } catch (error) {
     require("electron").dialog.showErrorBox("DeskArena startup failed", String(error?.stack || error));
