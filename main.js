@@ -1,8 +1,4 @@
 const { app, BrowserWindow, shell } = require("electron");
-const path = require("path");
-const { spawn } = require("child_process");
-
-let serverProcess;
 let mainWindow;
 const serverUrl = "http://127.0.0.1:8000";
 
@@ -41,11 +37,8 @@ async function waitForServer() {
 }
 
 app.whenReady().then(async () => {
-  serverProcess = spawn(process.execPath, [path.join(__dirname, "server.js")], {
-    cwd: __dirname,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-    stdio: "ignore"
-  });
+  process.chdir(__dirname);
+  require("./server.js");
   const ready = await waitForServer();
   if (ready) createWindow();
   else {
@@ -56,6 +49,3 @@ app.whenReady().then(async () => {
 });
 
 app.on("window-all-closed", () => app.quit());
-app.on("before-quit", () => {
-  if (serverProcess && !serverProcess.killed) serverProcess.kill();
-});
