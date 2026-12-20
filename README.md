@@ -4,9 +4,13 @@ Give two Ollama models the same desktop task and compare their plans side by sid
 
 ![DeskArena model selection and task setup](screenshots/task-setup.png)
 
-![Example recommendation cards](screenshots/sample-recommendations.png)
+## One real run
 
-The second screenshot uses sample results to show the layout.
+Two small Ollama models got the same task: sort PDFs and photos **without deleting anything**. The faster one, SmolLM2 135M, took 1.6 seconds and suggested a folder for each file. Qwen2.5 0.5B took 3.2 seconds and scored higher, but one of its steps was to click Delete. Nothing was executed. That’s why the score is a rough comparison, not a verdict.
+
+![DeskArena results from the real SmolLM2 and Qwen comparison](screenshots/real-run.png)
+
+The screenshots show the current DeskArena UI with the plans and timings from that recorded CPU run. Your timings will vary.
 
 ## Try it on Windows
 
