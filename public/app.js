@@ -243,7 +243,7 @@ function addLocalModelRow(value = "") {
   document.querySelector("#local-models").append(row);
 }
 
-async function refreshLocalModels() {
+async function refreshLocalModels({ reportStatus = true } = {}) {
   const status = document.querySelector("#compare-status");
   try {
     const response = await fetch("/api/local/models");
@@ -254,10 +254,12 @@ async function refreshLocalModels() {
       .map(model => `<option value="${escapeHtml(model.name)}"></option>`).join("");
     const firstInput = document.querySelector(".local-model-input");
     if (firstInput && !firstInput.value && data.models.length) firstInput.value = data.models[0].name;
-    status.textContent = data.models.length
+    if (reportStatus) status.textContent = data.models.length
       ? `${data.models.length} local model(s) available. No API key required.`
       : "Ollama is running, but no models are installed. Install a model in the Ollama app, then refresh.";
+    return data.models;
   } catch (error) {
+    if (!reportStatus) throw error;
     status.textContent = `Local models unavailable: ${error.message} Install Ollama, open it once, then refresh models.`;
   }
 }
@@ -293,27 +295,46 @@ document.querySelector("#download-model").addEventListener("click", async (event
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-      for (const line of lines) {
-        if (!line) continue;
-        const progress = JSON.parse(line);
-        if (progress.error) throw new Error(progress.error);
-        if (progress.total) {
-          const percent = Math.floor(progress.completed / progress.total * 100);
-          status.textContent = `${model}: ${progress.status || "Downloading"} — ${percent}%`;
-        } else if (progress.status) {
-          status.textContent = `${model}: ${progress.status}`;
-        }
+    let completed = false;
+    const showProgress = line => {
+      if (!line.trim()) return;
+      const progress = JSON.parse(line);
+      if (progress.error) throw new Error(progress.error);
+      if (progress.status === "success") completed = true;
+      if (progress.total) {
+        const percent = Math.floor(progress.completed / progress.total * 100);
+        status.textContent = `${model}: ${progress.status || "Downloading"} — ${percent}%`;
+      } else if (progress.status) {
+        status.textContent = `${model}: ${progress.status}`;
       }
+    };
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) showProgress(line);
+      }
+      showProgress(buffer + decoder.decode());
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
-    status.textContent = `${model} is installed and ready.`;
-    addLocalModelRow(model);
-    await refreshLocalModels();
+    if (!completed) throw new Error("The download ended before Ollama confirmed success. Try downloading again.");
+
+    const installed = await refreshLocalModels({ reportStatus: false });
+    const requestedName = model.includes(":") ? model : `${model}:latest`;
+    const entry = installed.find(item => item.name === model || item.name === requestedName);
+    if (!entry) throw new Error("Ollama did not list this model after the download. Refresh models and try again.");
+    const inputs = [...document.querySelectorAll(".local-model-input")];
+    if (!inputs.some(input => input.value.trim() === entry.name)) {
+      const empty = inputs.find(input => !input.value.trim());
+      if (empty) empty.value = entry.name;
+      else if (inputs.length < 8) addLocalModelRow(entry.name);
+    }
+    status.textContent = `${entry.name} is installed and ready.`;
   } catch (error) {
     status.textContent = `Model download failed: ${error.message}`;
   } finally {
@@ -357,7 +378,8 @@ document.querySelector("#compare-form").addEventListener("submit", async (event)
     saveRuns();
     renderResults();
     renderComparisonPicks(result);
-    status.textContent = `${result.runs.length} plan(s) compared. They are suggestions only—not verified desktop actions.`;
+    const failures = result.errors?.map(({ model, error }) => `${model}: ${error}`).join("; ");
+    status.textContent = `${result.runs.length} plan(s) compared. They are suggestions only—not verified desktop actions.${failures ? ` Could not compare: ${failures}` : ""}`;
   } catch (error) {
     status.textContent = `Comparison failed: ${error.message}`;
   } finally {
